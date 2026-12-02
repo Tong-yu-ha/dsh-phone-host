@@ -71,6 +71,7 @@ dsh plugin --profile <your-profile> add github:Tong-yu-ha/dsh-phone-host
 
 1. **手机装 Tailscale**：
    - Android：应用商店搜 **Tailscale**，或 [Google Play 下载](https://play.google.com/store/apps/details?id=com.tailscale.ipn)
+   - Android 没有 Google Play？下载**官方 APK**：[Tailscale 官方 APK（pkgs.tailscale.com）](https://pkgs.tailscale.com/stable/#android) — 约 100 MB，官方签名，装完不会自动更新
    - iPhone：App Store 搜 **Tailscale**，或 [App Store 下载](https://apps.apple.com/app/tailscale/id1470499037)
 2. **电脑装 Tailscale**：[官网下载](https://tailscale.com/download)（Windows 版）
 3. 电脑和手机登录**同一个 Tailscale 账号**（免费个人版够用）
