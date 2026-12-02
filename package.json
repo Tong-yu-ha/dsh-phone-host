@@ -1,0 +1,61 @@
+{
+  "name": "dsh-phone-host",
+  "version": "0.1.0",
+  "description": "Your desktop DeepSeek Harness, in your pocket. Android WebView shell + desktop reverse-proxy bridge with Tailscale/LAN discovery.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "./icon.png",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "bin",
+    "dist",
+    "android",
+    "cordis.patch.yml",
+    "icon.png",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "android",
+    "webview",
+    "tailscale",
+    "remote",
+    "mobile"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tong-yu-ha/dsh-phone-host.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tong-yu-ha/dsh-phone-host/issues"
+  },
+  "homepage": "https://github.com/Tong-yu-ha/dsh-phone-host#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "win32"
+  ]
+}

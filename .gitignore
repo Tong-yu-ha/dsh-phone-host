@@ -1,0 +1,25 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Runtime
+*.log
+bridge.log*
+*.bak-*
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+android/build/
+android/keystore/
+C:\dsh-phone-build
+
+# Local packages
+*.zip
