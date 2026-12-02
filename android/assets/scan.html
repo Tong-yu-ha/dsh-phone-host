@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
+  #v { width: 100%; height: 100%; object-fit: cover; }
+  #frame { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+  .box { width: 64vw; height: 64vw; max-width: 320px; max-height: 320px; border: 2px solid rgba(60, 200, 230, .9); border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45); }
+  .tip { color: #fff; font-size: 14px; margin-top: 18px; text-shadow: 0 1px 4px #000; }
+  #close { position: fixed; top: 18px; right: 18px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .18); color: #fff; font-size: 24px; line-height: 44px; text-align: center; pointer-events: auto; }
+  #err { position: fixed; left: 0; right: 0; bottom: 12vh; text-align: center; color: #ffb3b3; font-size: 13px; padding: 0 24px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+<div id="frame"><div class="box"></div><div class="tip">对准电脑屏幕上的二维码</div></div>
+<div id="close" onclick="DSHScanner.close()">×</div>
+<div id="err"></div>
+<script src="jsQR.js"></script>
+<script>
+(function () {
+  var video = document.getElementById('v');
+  var canvas = document.createElement('canvas');
+  var ctx = canvas.getContext('2d');
+  var last = 0, done = false;
+  function fail(msg) { document.getElementById('err').textContent = msg || ''; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    fail('此 WebView 不支持摄像头，请用系统相机扫码');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+  }).then(function (stream) {
+    video.srcObject = stream;
+    return video.play();
+  }).catch(function (e) {
+    fail('无法打开摄像头：' + (e && e.message ? e.message : e) + '（请用系统相机扫）');
+  });
+  function tick(now) {
+    if (done) return;
+    requestAnimationFrame(tick);
+    if (now - last < 120) return;
+    last = now;
+    if (!video.videoWidth) return;
+    var w = video.videoWidth, h = video.videoHeight;
+    if (canvas.width !== w) { canvas.width = w; canvas.height = h; }
+    ctx.drawImage(video, 0, 0, w, h);
+    try {
+      var img = ctx.getImageData(0, 0, w, h);
+      var code = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+      if (code && code.data) {
+        done = true;
+        DSHScanner.onScan(code.data);
+      }
+    } catch (e) {}
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

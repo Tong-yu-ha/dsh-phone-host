@@ -29,19 +29,26 @@
 
 **横屏和壁纸。** 旋转不重建 Activity、不重载 WebView。壁纸只动 `#dsh-wallpaper-engine-layer`：图片/视频 `object-fit: cover`，live 壁纸 iframe 拉满，视频壁纸复用插件原来的 `<video>`——不新建第二个解码器。
 
-**Tailscale 优先，但不绑死。** 默认只绑定 Tailscale 的 `100.x` 地址，来源视为设备级认证，默认免 PIN。局域网要显式开（`--lan`，PIN 必填）。为什么不是一上来就 0.0.0.0？因为那等于把家门钥匙挂在门上。
+**同 Wi-Fi 直接扫码，出门在外用 Tailscale（可选）。** 默认监听局域网（PIN 必填），手机和电脑同一 Wi-Fi 扫码即连，零注册零配置。电脑上装了 Tailscale 的话，二维码会自动多带一个 `100.x` 备用地址——手机在外网也能连，用户不用做任何选择，App 扫码后会自动挨个试。
 
 **PIN 有脾气。** 10 分钟内错 5 次，锁 10 分钟；锁定期内正确 PIN 也进不来。PIN cookie 12 小时，DSH 认证 cookie 由桥接每 5 分钟重签一次——常驻不会过期。
 
 **WebView 崩了会自己爬起来。** `onRenderProcessGone` 销毁旧 WebView、按原地址重建；60 秒内连崩 3 次才认输报错。下载走 DownloadManager，`blob:`/`data:` 由 JS 桥交给原生落盘。
 
-## 用起来
+## 手机 App 怎么装（小白版）
 
-1. **电脑**：打开 DeepSeek Harness，双击 `bin\start-bridge.cmd`。窗口会显示监听地址和配对码。
-2. **手机**：装 `dist\DSH-Phone.apk`（允许未知来源）。
-3. **App**：填电脑地址（Tailscale 的 MagicDNS 名字或 `100.x` IP），点连接。同一个 Wi-Fi 下也可以用局域网模式。
+1. 手机浏览器打开：**https://github.com/Tong-yu-ha/dsh-phone-host/releases/latest**
+2. 点 **DSH-Phone.apk** 下载。
+3. 下载完点开安装。如果提示「禁止安装未知应用」：点「设置」→ 允许这个来源 → 返回 → 点「安装」。
+4. 桌面出现「DSH Phone」图标，装好了。
 
-iPhone / iPad 不用装 APK——Safari 打开 `http://<电脑地址>:8788/` 就能用，功能完整。
+> iPhone / iPad 不用装 APK——Safari 打开 `http://<电脑地址>:8788/` 就能用，功能完整。
+
+## 用起来（三步）
+
+1. **电脑**：打开 DeepSeek Harness。装了插件的话桥接自动运行；没装插件就双击 `bin\start-bridge.cmd`。
+2. **手机**：打开 DSH Phone，点「扫一扫」，扫电脑上的二维码。二维码在：DSH 对话里问一句「手机怎么连」，或看桥接窗口里打印的二维码。
+3. 扫完自动连接。之后每次打开 App 都会自动连，不用重复扫。
 
 ### 更省事：交给 DSH 插件管理
 
@@ -51,7 +58,7 @@ iPhone / iPad 不用装 APK——Safari 打开 `http://<电脑地址>:8788/` 就
 dsh plugin --profile <your-profile> add github:Tong-yu-ha/dsh-phone-host
 ```
 
-重启 DSH 后，桥接会跟着 DSH 一起启动、一起关闭。没装 Tailscale 时插件会自动回退局域网模式（PIN 必填），不用改配置。
+重启 DSH 后，桥接会跟着 DSH 一起启动、一起关闭。**打开 DSH 设置 → 插件 → 手机连接**，就能看到二维码。不需要注册任何账号——手机和电脑在同一个 Wi-Fi 下，扫码即用。装了 Tailscale 的话会多一个备用地址，在外面也能连（可选，不是必需）。
 
 对话里还能直接问：
 
@@ -70,11 +77,10 @@ powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 
 | 现象 | 处理 |
 |---|---|
-| App 连不上 | 电脑 DSH 开着；`Get-NetTCPConnection -LocalPort 8788` 有 100.x 监听；手机 Tailscale VPN 开着 |
-| MagicDNS 不解析 | 地址改 `http://100.x.x.x:8788/` |
+| App 连不上 | 电脑 DSH 开着；DSH 设置 → 插件 → 手机连接 能看到二维码；手机和电脑在同一 Wi-Fi（或都开着 Tailscale） |
+| 二维码显示桥接未运行 | 插件没启用，或手动运行 `bin\start-bridge.cmd` |
 | 页面是手机窄布局 | 控制面板「页面宽度」选 1024/1280，或把手机横过来 |
 | 横屏壁纸缺一块 | 控制面板刷新；桥接/App 需 2.1 以上 |
-| 局域网连不上 | 双击 `bin\start-bridge-lan.cmd`，App 地址改 `http://<局域网IP>:8790`，填窗口里的 PIN |
 | 下载没反应 | 普通 http 看系统下载通知；blob/data 保存后看 Toast 路径 |
 
 ## 已知问题
@@ -85,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 
 ## 最后
 
-这东西最开始只是我想在床上继续用 DSH 写东西。后来发现 Tailscale 的配置对不少人来说仍然是个门槛，就顺手把能自动的都自动了。
+这东西最开始只是我想在床上继续用 DSH 写东西。后来发现网络配置对不少人来说是个门槛，就把能自动的都自动了：插件自己找地址、自己出二维码，手机扫一下就能用。不需要注册账号，不需要公网 IP，不需要懂什么叫内网穿透。
 
 如果你也是"电脑上跑着 DSH，人却不在电脑前"的人，希望它省你点事。
 

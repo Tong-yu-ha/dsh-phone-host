@@ -27,6 +27,7 @@ Write-Host '[0/8] stage sources'
 Copy-Item (Join-Path $root 'AndroidManifest.xml') $stage
 Copy-Item (Join-Path $root 'res') $stage -Recurse
 Copy-Item (Join-Path $root 'src') $stage -Recurse
+if (Test-Path (Join-Path $root 'assets')) { Copy-Item (Join-Path $root 'assets') $stage -Recurse }
 
 Write-Host '[1/8] aapt2 compile'
 $resOut = Join-Path $build 'res'
@@ -38,7 +39,9 @@ Write-Host '[2/8] aapt2 link'
 $base = Join-Path $build 'base.apk'
 $gen  = Join-Path $build 'gen'
 $flat = (Get-ChildItem $resOut -Recurse -Filter *.flat | ForEach-Object { $_.FullName })
-& (Join-Path $bt 'aapt2.exe') link -o $base -I $android --manifest (Join-Path $stage 'AndroidManifest.xml') --java $gen --min-sdk-version 24 --target-sdk-version 34 --version-code 12 --version-name 2.2 $flat
+$assetsArg = @()
+if (Test-Path (Join-Path $stage 'assets')) { $assetsArg = @('-A', (Join-Path $stage 'assets')) }
+& (Join-Path $bt 'aapt2.exe') link -o $base -I $android --manifest (Join-Path $stage 'AndroidManifest.xml') --java $gen --min-sdk-version 24 --target-sdk-version 34 --version-code 13 --version-name 2.3 @assetsArg $flat
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
 Write-Host '[3/8] javac'

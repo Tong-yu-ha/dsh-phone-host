@@ -2,12 +2,14 @@ package com.littledsh.phone;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.Manifest;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.content.ContentValues;
 import android.media.MediaScannerConnection;
 import android.provider.MediaStore;
@@ -42,6 +44,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -66,6 +69,8 @@ import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
@@ -92,7 +97,7 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_HOST = "";
     private static final String DEFAULT_IP = "";
     private static final String DEFAULT_PORT = "8788";
-    private static final String VERSION = "2.2";
+    private static final String VERSION = "2.3";
 
     private static final int REQ_FILE = 1001;
 
@@ -163,10 +168,12 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(2), Gravity.TOP));
 
         String saved = prefs().getString(KEY_URL, "");
-        if (saved == null || saved.isEmpty()) {
-            showSetup(null, null);
-        } else {
-            open(saved, false);
+        if (!handleConnectIntent(getIntent())) {
+            if (saved == null || saved.isEmpty()) {
+                showSetup(null, null);
+            } else {
+                open(saved, false);
+            }
         }
 
         root.post(new Runnable() {
@@ -175,6 +182,27 @@ public class MainActivity extends Activity {
                 enterImmersive();
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleConnectIntent(intent);
+    }
+
+    /** 扫码（dsh-phone://connect?url=...&pin=...）或系统相机 deep link 进来时直接连接。 */
+    private boolean handleConnectIntent(Intent intent) {
+        if (intent == null || intent.getData() == null) return false;
+        Uri data = intent.getData();
+        if (!"dsh-phone".equals(data.getScheme())) return false;
+        String url = data.getQueryParameter("url");
+        String pin = data.getQueryParameter("pin");
+        if (url == null || url.trim().isEmpty()) return false;
+        String norm = normalize(url);
+        prefs().edit().putString(KEY_URL, norm).apply();
+        open(withPin(norm, pin == null ? "" : pin), true);
+        return true;
     }
 
     @Override
@@ -447,7 +475,7 @@ public class MainActivity extends Activity {
         TextView cardTitle = tvMedium("连接到电脑", 19, C_TEXT);
         card.addView(cardTitle);
 
-        TextView cardSub = tv("同一台电脑、同一个会话。先开电脑端桥接，再填配对码。", 12, C_MUTED);
+        TextView cardSub = tv("第一次连接：点下面的「扫一扫」，扫电脑屏幕上的二维码。之后打开 App 会自动连。", 12, C_MUTED);
         cardSub.setLineSpacing(dp(2), 1f);
         cardSub.setPadding(0, dp(5), 0, dp(18));
         card.addView(cardSub);
@@ -505,11 +533,28 @@ public class MainActivity extends Activity {
         pinInput.setPadding(dp(14), dp(11), dp(14), dp(11));
         card.addView(pinInput, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView pinHint = tv("Tailscale 内网可留空；局域网模式或桥接 --require-pin 时必填。", 11, C_DIM);
+        TextView pinHint = tv("扫码会自动填；手动连接时按电脑窗口里的配对码填。Tailscale 内网可留空。", 11, C_DIM);
         pinHint.setPadding(0, dp(7), 0, 0);
         card.addView(pinHint);
 
-        space(card, 20);
+        space(card, 18);
+        TextView scanBig = tvMedium("扫一扫，连接电脑", 16, C_BG);
+        scanBig.setGravity(Gravity.CENTER);
+        scanBig.setBackground(ripple(0x553CC8E6, bg(C_ACCENT, 14)));
+        scanBig.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showScanner();
+            }
+        });
+        card.addView(scanBig, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+
+        space(card, 12);
+        TextView orDivider = tv("— 或手动填写 —", 11, C_DIM);
+        orDivider.setGravity(Gravity.CENTER);
+        card.addView(orDivider);
+
+        space(card, 12);
         connectButton = tvMedium("连接", 16, C_BG);
         connectButton.setGravity(Gravity.CENTER);
         connectButton.setBackground(ripple(0x553CC8E6, bg(C_ACCENT, 14)));
@@ -525,7 +570,7 @@ public class MainActivity extends Activity {
         LinearLayout secondary = new LinearLayout(this);
         secondary.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView scan = tv("扫描局域网", 13, C_TEXT);
+        TextView scan = tv("自动发现", 13, C_TEXT);
         scan.setGravity(Gravity.CENTER);
         scan.setBackground(ripple(0x22FFFFFF, bg(0x00000000, 13, C_BORDER)));
         scan.setOnClickListener(new View.OnClickListener() {
@@ -639,6 +684,145 @@ public class MainActivity extends Activity {
         if (text == null || text.length() == 0) return;
         addressInput.setText(text.toString().trim());
         refreshSetupStatus(normalize(text.toString()));
+    }
+
+    /* ------------------------------- 扫码连接 ------------------------------- */
+
+    private View scannerOverlay;
+    private WebView scannerWeb;
+
+    private void showScanner() {
+        if (scannerOverlay != null) return;
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, 2002);
+            return;
+        }
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0xE6000000);
+
+        WebView scanView = new WebView(this);
+        WebSettings ws = scanView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(true);
+        ws.setAllowFileAccessFromFileURLs(true);
+        ws.setAllowUniversalAccessFromFileURLs(true);
+        ws.setMediaPlaybackRequiresUserGesture(false);
+        scanView.setBackgroundColor(0xFF000000);
+        scanView.addJavascriptInterface(new ScanBridge(), "DSHScanner");
+        scanView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        request.grant(request.getResources());
+                    }
+                });
+            }
+        });
+        scanView.loadUrl("file:///android_asset/scan.html");
+        overlay.addView(scanView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        scannerOverlay = overlay;
+        scannerWeb = scanView;
+    }
+
+    private void closeScanner() {
+        if (scannerOverlay != null) {
+            root.removeView(scannerOverlay);
+            scannerOverlay = null;
+        }
+        if (scannerWeb != null) {
+            scannerWeb.destroy();
+            scannerWeb = null;
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 2002) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                showScanner();
+            } else {
+                toast("需要相机权限才能扫码");
+            }
+        }
+    }
+
+    private class ScanBridge {
+        @JavascriptInterface
+        public void onScan(final String text) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    closeScanner();
+                    if (text == null) return;
+                    String raw = text.trim();
+                    String first = raw;
+                    String pinValue = "";
+                    final List<String> candidates = new ArrayList<String>();
+                    if (raw.startsWith("dsh-phone://")) {
+                        try {
+                            Uri u = Uri.parse(raw);
+                            String q = u.getQueryParameter("url");
+                            String alt = u.getQueryParameter("alt");
+                            String p = u.getQueryParameter("pin");
+                            if (p != null) pinValue = p;
+                            if (q != null) first = q;
+                            if (alt != null) {
+                                for (String s : alt.split(",")) {
+                                    String t = s.trim();
+                                    if (!t.isEmpty()) candidates.add(t);
+                                }
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (first.isEmpty()) {
+                        toast("二维码里没有地址");
+                        return;
+                    }
+                    candidates.add(0, first);
+                    final String pinCode = pinValue;
+                    new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            String chosen = normalize(candidates.get(0));
+                            for (String cand : candidates) {
+                                String norm = normalize(cand);
+                                if (probeCode(norm) > 0) {
+                                    chosen = norm;
+                                    break;
+                                }
+                            }
+                            final String finalUrl = chosen;
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    prefs().edit().putString(KEY_URL, finalUrl).apply();
+                                    open(withPin(finalUrl, pinCode), true);
+                                }
+                            });
+                        }
+                    }).start();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void close() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    closeScanner();
+                }
+            });
+        }
     }
 
     private void refreshSetupStatus(final String base) {
