@@ -65,6 +65,19 @@ dsh plugin --profile <your-profile> add github:Tong-yu-ha/dsh-phone-host
 - `phone_host_status` — 桥接在不在跑、什么模式、最近输出
 - `phone_host_config` — 改端口 / 局域网 / PIN 策略
 
+### 出门在外怎么用（可选）
+
+默认同 Wi-Fi 使用。如果想让手机在 4G / 外面也能连电脑，需要 Tailscale（免费，注册一个账号即可）：
+
+1. **手机装 Tailscale**：
+   - Android：应用商店搜 **Tailscale**，或 [Google Play 下载](https://play.google.com/store/apps/details?id=com.tailscale.ipn)
+   - iPhone：App Store 搜 **Tailscale**，或 [App Store 下载](https://apps.apple.com/app/tailscale/id1470499037)
+2. **电脑装 Tailscale**：[官网下载](https://tailscale.com/download)（Windows 版）
+3. 电脑和手机登录**同一个 Tailscale 账号**（免费个人版够用）
+4. 手机打开 Tailscale VPN，回到 DSH Phone 重新扫一次二维码——二维码会自动带上 Tailscale 地址
+
+不需要公网 IP、不需要路由器端口映射。装好之后，手机在外面也能像在家一样连回电脑。
+
 ## 构建 APK
 
 ```powershell
