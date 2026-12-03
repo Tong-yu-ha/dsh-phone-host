@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_HOST = "";
     private static final String DEFAULT_IP = "";
     private static final String DEFAULT_PORT = "8788";
-    private static final String VERSION = "2.3";
+    private static final String VERSION = "2.4";
 
     private static final int REQ_FILE = 1001;
 
@@ -1353,20 +1353,25 @@ public class MainActivity extends Activity {
         if (handle != null) {
             root.removeView(handle);
         }
-        handle = new View(this);
+        TextView grip = new TextView(this);
+        grip.setText("‹");
+        grip.setGravity(Gravity.CENTER);
+        grip.setTextColor(C_ACCENT);
+        grip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         GradientDrawable g = bg(C_ACCENT_SOFT, 20);
         g.setStroke(dp(1), 0x663CC8E6);
-        handle.setBackground(g);
-        handle.setAlpha(0.75f);
-        handle.setOnClickListener(new View.OnClickListener() {
+        grip.setBackground(g);
+        grip.setAlpha(0.9f);
+        grip.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showPanel();
             }
         });
+        handle = grip;
         FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(
-                dp(7), dp(62), Gravity.END | Gravity.CENTER_VERTICAL);
-        hlp.rightMargin = dp(1);
+                dp(16), dp(88), Gravity.END | Gravity.CENTER_VERTICAL);
+        hlp.rightMargin = dp(0);
         handle.setVisibility(View.GONE);
         root.addView(handle, hlp);
     }
