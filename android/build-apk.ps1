@@ -41,7 +41,7 @@ $gen  = Join-Path $build 'gen'
 $flat = (Get-ChildItem $resOut -Recurse -Filter *.flat | ForEach-Object { $_.FullName })
 $assetsArg = @()
 if (Test-Path (Join-Path $stage 'assets')) { $assetsArg = @('-A', (Join-Path $stage 'assets')) }
-& (Join-Path $bt 'aapt2.exe') link -o $base -I $android --manifest (Join-Path $stage 'AndroidManifest.xml') --java $gen --min-sdk-version 24 --target-sdk-version 34 --version-code 20 --version-name 2.10 @assetsArg $flat
+& (Join-Path $bt 'aapt2.exe') link -o $base -I $android --manifest (Join-Path $stage 'AndroidManifest.xml') --java $gen --min-sdk-version 24 --target-sdk-version 34 --version-code 21 --version-name 2.11 @assetsArg $flat
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
 Write-Host '[3/8] javac'

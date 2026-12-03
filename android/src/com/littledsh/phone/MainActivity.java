@@ -59,6 +59,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -97,7 +98,9 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_HOST = "";
     private static final String DEFAULT_IP = "";
     private static final String DEFAULT_PORT = "8788";
-    private static final String VERSION = "2.10";
+    private static final String VERSION = "2.11";
+    private static final int PAGE_WIDTH_MIN = 360;
+    private static final int PAGE_WIDTH_MAX = 1600;
 
     private static final int REQ_FILE = 1001;
 
@@ -1101,10 +1104,11 @@ public class MainActivity extends Activity {
                 ? "width=device-width, initial-scale=1"
                 : "width=" + v + ", user-scalable=no";
         String js = "(function(){try{"
-                + "if(window.__dshPhoneSetWidth){window.__dshPhoneSetWidth('" + v + "');return;}"
                 + "var m=document.querySelector('meta[name=\"viewport\"]');"
                 + "if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}"
-                + "m.setAttribute('content','" + meta + "');"
+                + "if(window.__dshPhoneSetWidth){window.__dshPhoneSetWidth('" + v + "');}"
+                + "if('" + v + "'!=='auto'){m.setAttribute('content','" + meta + "');}"
+                + "else if(!window.__dshPhoneSetWidth){m.setAttribute('content','" + meta + "');}"
                 + "}catch(e){}})();";
         web.evaluateJavascript(js, null);
     }
@@ -1448,22 +1452,88 @@ public class MainActivity extends Activity {
         c.addView(divider());
         space(c, 16);
 
-        /* 页面宽度：auto = 竖屏自适应 / 横屏 1024（桥接脚本随方向切换） */
+        /* 页面宽度：滑块 360–1600 px；auto = 竖屏自适应 / 横屏 1024 */
         c.addView(sectionLabel("页面宽度"));
-        final String width = prefs().getString(KEY_WIDTH, "auto");
-        int widthIndex = "1024".equals(width) ? 1 : ("1280".equals(width) ? 2 : 0);
-        c.addView(segmented(new String[]{"自动", "1024", "1280"}, widthIndex,
-                new SegmentListener() {
-                    @Override
-                    public void onPick(int index) {
-                        String v = index == 0 ? "auto" : (index == 1 ? "1024" : "1280");
-                        prefs().edit().putString(KEY_WIDTH, v).apply();
-                        applyViewportValue(v);
-                        applyWallpaperFill();
-                        toast(index == 0 ? "竖屏自适应 / 横屏 1024" : "页面宽度 " + v);
-                    }
-                }));
-        TextView widthHint = tv("自动：竖屏手机布局、横屏 1024 桌面布局；1024/1280 是固定桌面宽度。", 11, C_DIM);
+        final String savedWidth = prefs().getString(KEY_WIDTH, "auto");
+        final boolean widthAuto = !savedWidth.matches("\\d+");
+        int startWidth = 1024;
+        if (!widthAuto) {
+            try {
+                startWidth = Integer.parseInt(savedWidth);
+            } catch (Exception ignored) {
+            }
+        }
+        startWidth = Math.max(PAGE_WIDTH_MIN, Math.min(PAGE_WIDTH_MAX, startWidth));
+
+        LinearLayout widthRow = new LinearLayout(this);
+        widthRow.setOrientation(LinearLayout.HORIZONTAL);
+        widthRow.setGravity(Gravity.CENTER_VERTICAL);
+        final TextView widthValueLabel = tv(widthAuto ? "自适应" : startWidth + " px", 13, C_ACCENT);
+        widthValueLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        widthRow.addView(widthValueLabel, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView autoBtn = tv(widthAuto ? "已自适应" : "自适应", 12, widthAuto ? C_ACCENT : C_MUTED);
+        autoBtn.setGravity(Gravity.CENTER);
+        autoBtn.setPadding(dp(12), dp(5), dp(12), dp(5));
+        autoBtn.setBackground(bg(widthAuto ? C_ACCENT_SOFT : 0x00000000, 9));
+        widthRow.addView(autoBtn, lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
+        c.addView(widthRow);
+
+        final SeekBar widthBar = new SeekBar(this);
+        widthBar.setMax(PAGE_WIDTH_MAX - PAGE_WIDTH_MIN);
+        widthBar.setProgress(startWidth - PAGE_WIDTH_MIN);
+        if (Build.VERSION.SDK_INT >= 21) {
+            widthBar.setProgressTintList(ColorStateList.valueOf(C_ACCENT));
+            widthBar.setThumbTintList(ColorStateList.valueOf(C_ACCENT));
+        }
+        LinearLayout.LayoutParams widthBarLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        widthBarLp.topMargin = dp(2);
+        c.addView(widthBar, widthBarLp);
+
+        widthBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                int px = PAGE_WIDTH_MIN + progress;
+                widthValueLabel.setText(px + " px");
+                widthValueLabel.setTextColor(C_ACCENT);
+                autoBtn.setText("自适应");
+                autoBtn.setTextColor(C_MUTED);
+                autoBtn.setBackground(bg(0x00000000, 9));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                int px = PAGE_WIDTH_MIN + seekBar.getProgress();
+                String v = String.valueOf(px);
+                prefs().edit().putString(KEY_WIDTH, v).apply();
+                applyViewportValue(v);
+                applyWallpaperFill();
+                toast("页面宽度 " + v + " px");
+            }
+        });
+
+        autoBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs().edit().putString(KEY_WIDTH, "auto").apply();
+                widthBar.setProgress(1024 - PAGE_WIDTH_MIN);
+                widthValueLabel.setText("自适应");
+                widthValueLabel.setTextColor(C_ACCENT);
+                autoBtn.setText("已自适应");
+                autoBtn.setTextColor(C_ACCENT);
+                autoBtn.setBackground(bg(C_ACCENT_SOFT, 9));
+                applyViewportValue("auto");
+                applyWallpaperFill();
+                toast("竖屏自适应 / 横屏 1024");
+            }
+        });
+
+        TextView widthHint = tv("拖动滑块调页面宽度（360–1600 px），越大越像电脑桌面；点「自适应」恢复竖屏手机宽度、横屏 1024。", 11, C_DIM);
         widthHint.setPadding(dp(2), dp(8), 0, 0);
         c.addView(widthHint);
 

@@ -95,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 |---|---|
 | App 连不上 | 电脑 DSH 开着；DSH 设置 → 插件 → 随身终端 能看到二维码；手机和电脑在同一 Wi-Fi（或都开着 Tailscale） |
 | 二维码显示桥接未运行 | 插件没启用，或手动运行 `bin\start-bridge.cmd` |
-| 页面是手机窄布局 | 控制面板「页面宽度」选 1024/1280，或把手机横过来 |
+| 页面是手机窄布局 | 控制面板「页面宽度」拖滑块调大，或把手机横过来 |
 | 横屏壁纸缺一块 | 控制面板刷新；桥接/App 需 2.1 以上 |
 | 下载没反应 | 普通 http 看系统下载通知；blob/data 保存后看 Toast 路径 |
 
