@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_HOST = "";
     private static final String DEFAULT_IP = "";
     private static final String DEFAULT_PORT = "8788";
-    private static final String VERSION = "2.4";
+    private static final String VERSION = "2.5";
 
     private static final int REQ_FILE = 1001;
 
@@ -1228,8 +1228,9 @@ public class MainActivity extends Activity {
         name.setGravity(Gravity.CENTER);
         box.addView(name);
 
-        splashStatus = tv("正在连接电脑…", 12, C_MUTED);
+        splashStatus = tv("正在连接DSH", 14, C_MUTED);
         splashStatus.setGravity(Gravity.CENTER);
+        splashStatus.setPadding(dp(24), 0, dp(24), 0);
         box.addView(splashStatus);
 
         ProgressBar spin = new ProgressBar(this);
