@@ -60,7 +60,7 @@
 dsh plugin --profile <your-profile> add github:Tong-yu-ha/dsh-phone-host
 ```
 
-重启 DSH 后，桥接会跟着 DSH 一起启动、一起关闭。**打开 DSH 设置 → 插件 → 手机连接**，就能看到二维码。不需要注册任何账号——手机和电脑在同一个 Wi-Fi 下，扫码即用。装了 Tailscale 的话会多一个备用地址，在外面也能连（可选，不是必需）。
+重启 DSH 后，桥接会跟着 DSH 一起启动、一起关闭。**打开 DSH 设置 → 插件 → 随身终端**，就能看到二维码。不需要注册任何账号——手机和电脑在同一个 Wi-Fi 下，扫码即用。装了 Tailscale 的话会多一个备用地址，在外面也能连（可选，不是必需）。
 
 对话里还能直接问：
 
@@ -93,7 +93,7 @@ powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 
 | 现象 | 处理 |
 |---|---|
-| App 连不上 | 电脑 DSH 开着；DSH 设置 → 插件 → 手机连接 能看到二维码；手机和电脑在同一 Wi-Fi（或都开着 Tailscale） |
+| App 连不上 | 电脑 DSH 开着；DSH 设置 → 插件 → 随身终端 能看到二维码；手机和电脑在同一 Wi-Fi（或都开着 Tailscale） |
 | 二维码显示桥接未运行 | 插件没启用，或手动运行 `bin\start-bridge.cmd` |
 | 页面是手机窄布局 | 控制面板「页面宽度」选 1024/1280，或把手机横过来 |
 | 横屏壁纸缺一块 | 控制面板刷新；桥接/App 需 2.1 以上 |

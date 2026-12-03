@@ -97,21 +97,21 @@ public class MainActivity extends Activity {
     private static final String DEFAULT_HOST = "";
     private static final String DEFAULT_IP = "";
     private static final String DEFAULT_PORT = "8788";
-    private static final String VERSION = "2.5";
+    private static final String VERSION = "2.10";
 
     private static final int REQ_FILE = 1001;
 
-    private static final int C_BG = 0xFF141518;
-    private static final int C_SURFACE = 0xFF1B1D22;
-    private static final int C_SURFACE2 = 0xFF23262C;
-    private static final int C_BORDER = 0xFF2C3038;
-    private static final int C_TEXT = 0xFFECEEF2;
-    private static final int C_MUTED = 0xFF8A9099;
-    private static final int C_DIM = 0xFF5A616B;
-    private static final int C_ACCENT = 0xFF3CC8E6;
-    private static final int C_ACCENT_SOFT = 0x333CC8E6;
-    private static final int C_GREEN = 0xFF48D597;
-    private static final int C_RED = 0xFFF07171;
+    private static final int C_BG = 0xFFF5F7FA;
+    private static final int C_SURFACE = 0xFFFFFFFF;
+    private static final int C_SURFACE2 = 0xFFEEF1F5;
+    private static final int C_BORDER = 0xFFE3E8EF;
+    private static final int C_TEXT = 0xFF1A1D23;
+    private static final int C_MUTED = 0xFF647084;
+    private static final int C_DIM = 0xFF97A1B0;
+    private static final int C_ACCENT = 0xFF0E8CA8;
+    private static final int C_ACCENT_SOFT = 0x1A0E8CA8;
+    private static final int C_GREEN = 0xFF16A36A;
+    private static final int C_RED = 0xFFD64545;
 
     /* ------------------------------- 状态 ------------------------------- */
 
@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
     private int crashCount = 0;
     private long crashAt = 0L;
 
-    private int insetLeft, insetTop, insetRight, insetBottom;
+    private int insetLeft, insetTop, insetRight, insetBottom, insetTopPad;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     /* ------------------------------ 生命周期 ------------------------------ */
@@ -143,12 +143,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setBackgroundDrawable(new ColorDrawable(C_BG));
+        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF0B0E13));
+        getWindow().getDecorView().setBackgroundColor(0xFF0B0E13);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(C_BG);
+        root.setBackgroundColor(0xFF0B0E13);
         setContentView(root);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
@@ -278,8 +279,8 @@ public class MainActivity extends Activity {
 
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false);
-            window.setStatusBarColor(Color.TRANSPARENT);
-            window.setNavigationBarColor(Color.TRANSPARENT);
+            window.setStatusBarColor(0xFF0B0E13);
+            window.setNavigationBarColor(0xFF0B0E13);
             window.setStatusBarContrastEnforced(false);
             window.setNavigationBarContrastEnforced(false);
             WindowInsetsController c = decor.getWindowInsetsController();
@@ -291,8 +292,8 @@ public class MainActivity extends Activity {
                                 | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
             }
         } else {
-            window.setStatusBarColor(Color.TRANSPARENT);
-            window.setNavigationBarColor(Color.TRANSPARENT);
+            window.setStatusBarColor(0xFF0B0E13);
+            window.setNavigationBarColor(0xFF0B0E13);
             decor.setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -320,9 +321,15 @@ public class MainActivity extends Activity {
                 b = cut.getSafeInsetBottom();
             }
         }
-        if (l != insetLeft || t != insetTop || r != insetRight || b != insetBottom) {
+        // 设置页需要避开挖孔；进入 Web 页面后整页铺满，顶部挖孔区域也交给页面绘制，
+        // 不然竖屏顶端会留一条和页面背景不同的色带。
+        int topPad = (setup != null) ? t : 0;
+        if (l != insetLeft || t != insetTop || r != insetRight || b != insetBottom
+                || topPad != insetTopPad) {
             insetLeft = l; insetTop = t; insetRight = r; insetBottom = b;
-            root.setPadding(l, t, r, b);
+            insetTopPad = topPad;
+            // 横屏时挖孔/刘海常落在左侧，留安全边会露出一条白边；忽略左右，让页面铺满。
+            root.setPadding(0, topPad, 0, b);
         }
     }
 
@@ -410,6 +417,7 @@ public class MainActivity extends Activity {
         destroyWeb();
         closePanel();
         root.removeAllViews();
+        root.setBackgroundColor(C_BG);
         root.addView(bar, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(2), Gravity.TOP));
 
@@ -572,7 +580,7 @@ public class MainActivity extends Activity {
 
         TextView scan = tv("自动发现", 13, C_TEXT);
         scan.setGravity(Gravity.CENTER);
-        scan.setBackground(ripple(0x22FFFFFF, bg(0x00000000, 13, C_BORDER)));
+        scan.setBackground(ripple(0x11000000, bg(0x00000000, 13, C_BORDER)));
         scan.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -586,7 +594,7 @@ public class MainActivity extends Activity {
 
         TextView paste = tv("粘贴地址", 13, C_TEXT);
         paste.setGravity(Gravity.CENTER);
-        paste.setBackground(ripple(0x22FFFFFF, bg(0x00000000, 13, C_BORDER)));
+        paste.setBackground(ripple(0x11000000, bg(0x00000000, 13, C_BORDER)));
         paste.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -612,6 +620,7 @@ public class MainActivity extends Activity {
         setup = scroll;
         root.addView(setup, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (root.getRootWindowInsets() != null) applyInsets(root.getRootWindowInsets());
 
         refreshSetupStatus(stripQuery(normalize(keepAddress)));
     }
@@ -912,6 +921,8 @@ public class MainActivity extends Activity {
             root.removeView(setup);
             setup = null;
         }
+        root.setBackgroundColor(0xFF0B0E13);
+        if (root.getRootWindowInsets() != null) applyInsets(root.getRootWindowInsets());
         if (addressInput != null) addressInput = null;
         if (pinInput != null) pinInput = null;
         if (setupStatus != null) setupStatus = null;
@@ -920,7 +931,7 @@ public class MainActivity extends Activity {
         pageReady = false;
 
         web = new WebView(this);
-        web.setBackgroundColor(C_BG);
+        web.setBackgroundColor(0xFF0B0E13);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -1213,7 +1224,10 @@ public class MainActivity extends Activity {
     private void showSplash() {
         hideSplashNow();
         FrameLayout layer = new FrameLayout(this);
-        layer.setBackgroundColor(C_BG);
+        GradientDrawable splashBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFF8FBFD, 0xFFE6F2F7});
+        layer.setBackground(splashBg);
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1221,17 +1235,12 @@ public class MainActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.mipmap.ic_launcher);
-        box.addView(icon, new LinearLayout.LayoutParams(dp(66), dp(66)));
+        box.addView(icon, new LinearLayout.LayoutParams(dp(92), dp(92)));
 
-        TextView name = tvMedium("DSH Phone", 20, C_TEXT);
-        name.setPadding(0, dp(14), 0, dp(4));
+        TextView name = tvMedium("DSH", 22, C_TEXT);
+        name.setPadding(0, dp(16), 0, dp(4));
         name.setGravity(Gravity.CENTER);
         box.addView(name);
-
-        splashStatus = tv("正在连接 DSH", 14, C_MUTED);
-        splashStatus.setGravity(Gravity.CENTER);
-        splashStatus.setPadding(dp(24), 0, dp(24), 0);
-        box.addView(splashStatus);
 
         ProgressBar spin = new ProgressBar(this);
         spin.setIndeterminate(true);
@@ -1331,7 +1340,7 @@ public class MainActivity extends Activity {
 
         TextView cfg = tv("重新设置", 14, C_TEXT);
         cfg.setGravity(Gravity.CENTER);
-        cfg.setBackground(ripple(0x22FFFFFF, bg(0x00000000, 12, C_BORDER)));
+        cfg.setBackground(ripple(0x11000000, bg(0x00000000, 12, C_BORDER)));
         cfg.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -1360,7 +1369,7 @@ public class MainActivity extends Activity {
         grip.setTextColor(C_ACCENT);
         grip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         GradientDrawable g = bg(C_ACCENT_SOFT, 20);
-        g.setStroke(dp(1), 0x663CC8E6);
+        g.setStroke(dp(1), 0x660E8CA8);
         grip.setBackground(g);
         grip.setAlpha(0.9f);
         grip.setOnClickListener(new View.OnClickListener() {
