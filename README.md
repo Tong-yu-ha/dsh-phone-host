@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon-256.png" width="128" alt="DSH Phone Host icon"></p>
+
 # DSH Phone Host
 
 把电脑上的 DeepSeek Harness 装进口袋。
