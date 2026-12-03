@@ -1228,7 +1228,7 @@ public class MainActivity extends Activity {
         name.setGravity(Gravity.CENTER);
         box.addView(name);
 
-        splashStatus = tv("正在连接DSH", 14, C_MUTED);
+        splashStatus = tv("正在连接 DSH", 14, C_MUTED);
         splashStatus.setGravity(Gravity.CENTER);
         splashStatus.setPadding(dp(24), 0, dp(24), 0);
         box.addView(splashStatus);
