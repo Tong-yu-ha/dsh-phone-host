@@ -99,7 +99,6 @@ powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
 
 ## 已知问题
 
-- 真机测试有限：开发机没有 Android 设备，模拟器也没有。代码里该处理的都处理了，但如果你遇到横屏、输入法或下载的边角问题，欢迎开 issue。
 - iOS 只有 Safari/PWA 体验，没有原生壳。想要的话得用 macOS + Xcode 编译，我没法在本机打包。
 - 只支持 Windows 电脑端（桥接用了 PowerShell 探测端口）。Linux/macOS 的适配欢迎 PR。
 
