@@ -17,6 +17,7 @@
     "dist",
     "android",
     "cordis.patch.yml",
+    "assets",
     "icon.png",
     "README.md",
     "LICENSE"
