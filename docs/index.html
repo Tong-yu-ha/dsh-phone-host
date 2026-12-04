@@ -141,7 +141,7 @@
       <div class="group-title">使用</div>
       <a href="#settings">设置里的随身终端</a>
       <a href="#width">页面宽度</a>
-      <a href="#lite">精简 / 完整模式</a>
+      <a href="#lite">精简模式</a>
       <a href="#remote">出门在外（Tailscale）</a>
     </div>
     <div class="group">
@@ -203,10 +203,8 @@
 http://100.x.x.x:8788/?width=auto   # 竖屏自适应 / 横屏 1024</pre><button class="copy">复制</button></div>
     <p>参数会记住 7 天。也可以在 App 里点屏幕右缘的「‹」箭头打开控制面板调整。</p>
 
-    <h2 id="lite">精简 / 完整模式</h2>
-    <p>手机默认走精简模式，只加载聊天必需的插件，省内存。需要和电脑完全一致时：</p>
-    <div class="codeblock"><pre>http://100.x.x.x:8788/?full=1   # 完整插件模式（记住 7 天）
-http://100.x.x.x:8788/?full=0   # 回到精简模式</pre><button class="copy">复制</button></div>
+    <h2 id="lite">精简模式</h2>
+    <p>手机端固定走精简模式，只加载聊天必需的插件，省内存、启动快。桌面专用插件不会下载；白名单对不上（比如 DSH 升级改了插件名）会自动回退完整模式，不会白屏。想看完整界面，用电脑浏览器打开即可。</p>
 
     <h2 id="remote">出门在外（Tailscale，可选）</h2>
     <p>默认同 Wi-Fi 使用，不需要注册任何东西。想在 4G / 外面也能连：电脑和手机都装 Tailscale（免费注册），登录同一账号，然后重新扫一次二维码。</p>
@@ -223,7 +221,7 @@ http://100.x.x.x:8788/?full=0   # 回到精简模式</pre><button class="copy">�
     <h3>扫码后还要配对码？</h3>
     <p>扫码会自带配对码；只有手动填地址时才需要输入。Tailscale 地址则完全不需要。</p>
     <h3>界面元素比电脑少？</h3>
-    <p>手机默认走精简模式，切 <code>?full=1</code> 后与电脑一致。</p>
+    <p>手机端固定精简模式——桌面专用插件不加载，省内存。要看完整界面，用电脑打开。</p>
 
     <h2 id="troubleshoot">排查</h2>
     <div class="codeblock"><pre># 检查桥接是否在跑
@@ -250,7 +248,7 @@ curl http://127.0.0.1:8788/__dsh-phone/status</pre><button class="copy">复制</
     <a href="#connect">连接电脑</a>
     <a href="#settings">设置里的「随身终端」</a>
     <a href="#width">页面宽度</a>
-    <a href="#lite">精简 / 完整模式</a>
+    <a href="#lite">精简模式</a>
     <a href="#remote">出门在外</a>
     <a href="#faq">常见问题</a>
     <a href="#troubleshoot">排查</a>
