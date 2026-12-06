@@ -26,3 +26,12 @@ C:\dsh-phone-build
 
 *.idsig
 *.sigbak
+
+# Local state (contains PIN / local IPs)
+STATE.md
+
+# Local connection defaults injected into the APK build (host / IP / LAN IP)
+local.properties
+
+# Built APKs: binaries can embed those defaults, so they never go into git
+dist/*.apk

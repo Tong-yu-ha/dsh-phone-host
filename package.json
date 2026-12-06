@@ -1,6 +1,6 @@
 {
   "name": "dsh-phone-host",
-  "version": "0.2.4",
+  "version": "0.2.6",
   "description": "Your desktop DeepSeek Harness, in your pocket. Android WebView shell + desktop reverse-proxy bridge with Tailscale/LAN discovery.",
   "license": "MIT",
   "type": "module",

@@ -22,6 +22,10 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -94,11 +98,15 @@ public class MainActivity extends Activity {
     private static final String KEY_URL = "url";
     private static final String KEY_WIDTH = "pageWidth";
     private static final String KEY_ORIENT = "orient";
+    private static final String KEY_THEME = "theme";
 
-    private static final String DEFAULT_HOST = "";
-    private static final String DEFAULT_IP = "";
+    // 连接默认值在构建时由 android/build-apk.ps1 从根目录 local.properties（已 gitignore）注入。
+    // 仓库里只保留占位符；公共构建会落成示例值，首次启动在设置页填真实地址。
+    private static final String DEFAULT_HOST = "@DSH_DEFAULT_HOST@";
+    private static final String DEFAULT_IP = "@DSH_DEFAULT_IP@";
     private static final String DEFAULT_PORT = "8788";
-    private static final String VERSION = "2.11";
+    private static final String DEFAULT_LAN = "@DSH_DEFAULT_LAN@";
+    private static final String VERSION = "3.1.2";
     private static final int PAGE_WIDTH_MIN = 360;
     private static final int PAGE_WIDTH_MAX = 1600;
 
@@ -115,6 +123,20 @@ public class MainActivity extends Activity {
     private static final int C_ACCENT_SOFT = 0x1A0E8CA8;
     private static final int C_GREEN = 0xFF16A36A;
     private static final int C_RED = 0xFFD64545;
+
+    /* 淡色系渐变连接页 */
+    private static final int L_BG_TOP = 0xFFFBFDFF;
+    private static final int L_BG_MID = 0xFFEEF6FD;
+    private static final int L_BG_BOTTOM = 0xFFE1EEFB;
+    private static final int L_SURFACE = 0xFFFFFFFF;
+    private static final int L_BORDER = 0xFFD7E5F3;
+    private static final int L_TEXT = 0xFF162333;
+    private static final int L_MUTED = 0xFF5E7086;
+    private static final int L_DIM = 0xFF8B9AAE;
+    private static final int L_ACCENT = 0xFF0E9FC4;
+    private static final int L_ACCENT_SOFT = 0xFFE1F6FB;
+    private static final int L_GREEN = 0xFF167F5B;
+    private static final int L_INPUT = 0xFFF8FBFE;
 
     /* ------------------------------- 状态 ------------------------------- */
 
@@ -134,6 +156,7 @@ public class MainActivity extends Activity {
 
     private String homeUrl = "";
     private boolean pageReady = false;
+    private final List<String> lastConsole = new ArrayList<String>();
     private long lastBack = 0L;
     private int crashCount = 0;
     private long crashAt = 0L;
@@ -146,13 +169,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setBackgroundDrawable(new ColorDrawable(0xFF0B0E13));
-        getWindow().getDecorView().setBackgroundColor(0xFF0B0E13);
+        getWindow().setBackgroundDrawable(new ColorDrawable(L_BG_TOP));
+        getWindow().getDecorView().setBackgroundColor(L_BG_TOP);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF0B0E13);
+        root.setBackgroundColor(L_BG_TOP);
         setContentView(root);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
@@ -372,6 +395,11 @@ public class MainActivity extends Activity {
         return d;
     }
 
+    private GradientDrawable lightPageBg() {
+        return new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{L_BG_TOP, L_BG_MID, L_BG_BOTTOM});
+    }
+
     private Drawable ripple(int maskColor, Drawable content) {
         return new RippleDrawable(ColorStateList.valueOf(maskColor), content, null);
     }
@@ -413,110 +441,144 @@ public class MainActivity extends Activity {
         }
         if (keepAddress == null || keepAddress.trim().isEmpty()) {
             String saved = prefs().getString(KEY_URL, "");
-            keepAddress = (saved != null && !saved.isEmpty()) ? saved : "";
+            keepAddress = (saved != null && !saved.isEmpty())
+                    ? saved
+                    : "http://" + DEFAULT_HOST + ":" + DEFAULT_PORT + "/";
         }
         if (keepPin == null) keepPin = "";
 
         destroyWeb();
         closePanel();
         root.removeAllViews();
-        root.setBackgroundColor(C_BG);
         root.addView(bar, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(2), Gravity.TOP));
 
-        final String defaultAddress = "";
+        final String defaultAddress = "http://" + DEFAULT_HOST + ":" + DEFAULT_PORT + "/";
         final String savedUrl = prefs().getString(KEY_URL, "");
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(C_BG);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setBackground(lightPageBg());
 
         LinearLayout content = new LinearLayout(this);
         boolean land = isLandscape();
         content.setOrientation(land ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER);
-        content.setPadding(dp(land ? 46 : 24), dp(26), dp(land ? 46 : 24), dp(26));
+        content.setPadding(dp(land ? 44 : 22), dp(land ? 22 : 30),
+                dp(land ? 44 : 22), dp(30));
 
         /* ----- 品牌区 ----- */
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(land ? Gravity.START : Gravity.CENTER_HORIZONTAL);
 
+        FrameLayout iconBadge = new FrameLayout(this);
+        GradientDrawable iconBg = bg(0xFFFFFFFF, 24, 0x330E9FC4);
+        iconBadge.setBackground(iconBg);
+        iconBadge.setPadding(dp(13), dp(13), dp(13), dp(13));
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.mipmap.ic_launcher);
-        brand.addView(icon, new LinearLayout.LayoutParams(dp(land ? 84 : 76), dp(land ? 84 : 76)));
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        iconBadge.addView(icon, new FrameLayout.LayoutParams(dp(58), dp(58), Gravity.CENTER));
+        brand.addView(iconBadge, new LinearLayout.LayoutParams(dp(84), dp(84)));
 
-        TextView title = tvMedium("DSH Phone", land ? 34 : 29, C_TEXT);
-        title.setLetterSpacing(0.01f);
-        title.setPadding(0, dp(16), 0, dp(4));
+        TextView overline = tv("DEEPSEEK HARNESS", 10, L_DIM);
+        overline.setLetterSpacing(0.22f);
+        overline.setPadding(0, dp(17), 0, dp(7));
+        brand.addView(overline);
+
+        TextView title = tvMedium("DSH", land ? 34 : 31, L_TEXT);
+        title.setLetterSpacing(-0.01f);
         brand.addView(title);
 
-        TextView role = tv("DeepSeek Harness · 随身终端", 13, C_MUTED);
+        TextView role = tv("把电脑上的工作台，装进口袋。", 13, L_MUTED);
+        role.setPadding(0, dp(7), 0, 0);
         brand.addView(role);
 
         LinearLayout tags = new LinearLayout(this);
         tags.setOrientation(LinearLayout.HORIZONTAL);
+        tags.setGravity(Gravity.CENTER_VERTICAL);
         tags.setPadding(0, dp(14), 0, 0);
-        tags.addView(tag("Tailscale 直连"));
+        tags.addView(tag("手动连接"));
         View tagGap = new View(this);
         tags.addView(tagGap, lp(dp(8), dp(1)));
-        tags.addView(tag("与电脑同构"));
+        tags.addView(tag("端到端直连"));
         brand.addView(tags);
 
-        TextView brandNote = tv("页面就是电脑上的那一套：同样的侧栏、同样的会话、同样的输入框。\n横屏时按桌面宽度整页铺开。",
-                12, C_DIM);
-        brandNote.setLineSpacing(dp(3), 1f);
-        brandNote.setPadding(0, dp(18), 0, 0);
+        TextView brandNote = tv("经典连接方式 · 不扫码 · 地址与配对码由你掌握", 11, L_DIM);
+        brandNote.setPadding(0, dp(16), 0, 0);
         brand.addView(brandNote);
 
         LinearLayout.LayoutParams brandLp = land
-                ? lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.95f)
+                ? lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.92f)
                 : lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (land) brandLp.rightMargin = dp(38);
+        if (land) brandLp.rightMargin = dp(36);
         content.addView(brand, brandLp);
 
         /* ----- 表单卡片 ----- */
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(22), dp(22), dp(22), dp(20));
-        card.setBackground(bg(C_SURFACE, 22, C_BORDER));
-        card.setElevation(dp(10));
+        card.setPadding(dp(20), dp(20), dp(20), dp(18));
+        GradientDrawable cardBg = bg(0xFFFFFFFF, 24, L_BORDER);
+        card.setBackground(cardBg);
+        card.setElevation(dp(14));
 
-        TextView cardTitle = tvMedium("连接到电脑", 19, C_TEXT);
-        card.addView(cardTitle);
+        LinearLayout cardHead = new LinearLayout(this);
+        cardHead.setOrientation(LinearLayout.HORIZONTAL);
+        cardHead.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView cardSub = tv("第一次连接：点下面的「扫一扫」，扫电脑屏幕上的二维码。之后打开 App 会自动连。", 12, C_MUTED);
-        cardSub.setLineSpacing(dp(2), 1f);
-        cardSub.setPadding(0, dp(5), 0, dp(18));
-        card.addView(cardSub);
+        LinearLayout headText = new LinearLayout(this);
+        headText.setOrientation(LinearLayout.VERTICAL);
+        TextView cardTitle = tvMedium("连接到电脑", 19, L_TEXT);
+        headText.addView(cardTitle);
+        TextView cardSub = tv("填好地址和配对码，继续上次的会话。", 12, L_MUTED);
+        cardSub.setPadding(0, dp(4), 0, 0);
+        headText.addView(cardSub);
+        cardHead.addView(headText, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        card.addView(fieldLabel("电脑地址"));
+        TextView directBadge = tv("直连", 10, L_GREEN);
+        directBadge.setPadding(dp(9), dp(4), dp(9), dp(4));
+        directBadge.setBackground(bg(0xFFE5F7EF, 20, 0xFFBFE8D8));
+        cardHead.addView(directBadge);
+        card.addView(cardHead);
+
+        space(card, 18);
+
+        LinearLayout addrLabel = new LinearLayout(this);
+        addrLabel.setOrientation(LinearLayout.HORIZONTAL);
+        addrLabel.setGravity(Gravity.BOTTOM);
+        addrLabel.addView(fieldLabel("电脑地址"), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView addrType = tv("Tailscale / 局域网", 10, L_DIM);
+        addrType.setPadding(0, 0, 0, dp(7));
+        addrLabel.addView(addrType);
+        card.addView(addrLabel);
+
         addressInput = new EditText(this);
         addressInput.setText(keepAddress);
-        addressInput.setHint("http://电脑地址:" + DEFAULT_PORT + "/");
+        addressInput.setHint("http://" + DEFAULT_HOST + ":" + DEFAULT_PORT + "/");
         addressInput.setInputType(InputType.TYPE_TEXT_VARIATION_URI);
-        addressInput.setSingleLine(true);
-        addressInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        addressInput.setTextColor(C_TEXT);
-        addressInput.setHintTextColor(C_DIM);
         addressInput.setSingleLine(false);
         addressInput.setMaxLines(2);
         addressInput.setHorizontallyScrolling(false);
-        addressInput.setBackground(bg(C_BG, 13, C_BORDER));
+        addressInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        addressInput.setTextColor(L_TEXT);
+        addressInput.setHintTextColor(L_DIM);
+        addressInput.setBackground(inputBg());
         addressInput.setPadding(dp(14), dp(11), dp(14), dp(11));
-        card.addView(addressInput, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addressInput.setMinHeight(dp(48));
+        card.addView(addressInput, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        View addrHintGap = new View(this);
-        card.addView(addrHintGap, lp(1, dp(7)));
-        TextView addrHint = tv("Tailscale 填 MagicDNS 名字即可，失败会自动回落 100.x IP。", 11, C_DIM);
+        TextView addrHint = tv("Tailscale 填 MagicDNS 名字即可，失败会自动回落 100.x IP。", 10, L_DIM);
+        addrHint.setPadding(dp(2), dp(7), 0, 0);
         card.addView(addrHint);
 
         if (savedUrl != null && !savedUrl.isEmpty()
                 && !savedUrl.equals(defaultAddress)
                 && !savedUrl.equals(keepAddress)) {
-            TextView last = tv("上次连接：" + savedUrl, 11, C_ACCENT);
-            last.setPadding(0, dp(8), 0, 0);
+            TextView last = tv("上次连接：" + savedUrl, 10, L_ACCENT);
+            last.setPadding(dp(2), dp(8), 0, 0);
             last.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -527,77 +589,77 @@ public class MainActivity extends Activity {
             card.addView(last);
         }
 
-        space(card, 16);
-        card.addView(fieldLabel("配对码"));
+        space(card, 15);
+
+        LinearLayout pinLabel = new LinearLayout(this);
+        pinLabel.setOrientation(LinearLayout.HORIZONTAL);
+        pinLabel.setGravity(Gravity.BOTTOM);
+        pinLabel.addView(fieldLabel("配对码"), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pinOptional = tv("Tailscale 可留空", 10, L_DIM);
+        pinOptional.setPadding(0, 0, 0, dp(7));
+        pinLabel.addView(pinOptional);
+        card.addView(pinLabel);
+
         pinInput = new EditText(this);
         pinInput.setText(keepPin);
         pinInput.setHint("6 位数字");
         pinInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         pinInput.setSingleLine(true);
         pinInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
-        pinInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        pinInput.setTextColor(C_TEXT);
-        pinInput.setHintTextColor(C_DIM);
+        pinInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        pinInput.setTextColor(L_TEXT);
+        pinInput.setHintTextColor(L_DIM);
         pinInput.setGravity(Gravity.CENTER);
         pinInput.setLetterSpacing(0.45f);
-        pinInput.setBackground(bg(C_BG, 13, C_BORDER));
-        pinInput.setPadding(dp(14), dp(11), dp(14), dp(11));
-        card.addView(pinInput, lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        pinInput.setBackground(inputBg());
+        pinInput.setPadding(dp(14), dp(10), dp(14), dp(10));
+        pinInput.setMinHeight(dp(50));
+        card.addView(pinInput, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView pinHint = tv("扫码会自动填；手动连接时按电脑窗口里的配对码填。Tailscale 内网可留空。", 11, C_DIM);
-        pinHint.setPadding(0, dp(7), 0, 0);
+        TextView pinHint = tv("局域网模式或桥接 --require-pin 时必填。", 10, L_DIM);
+        pinHint.setPadding(dp(2), dp(7), 0, 0);
         card.addView(pinHint);
 
         space(card, 18);
-        TextView scanBig = tvMedium("扫一扫，连接电脑", 16, C_BG);
-        scanBig.setGravity(Gravity.CENTER);
-        scanBig.setBackground(ripple(0x553CC8E6, bg(C_ACCENT, 14)));
-        scanBig.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showScanner();
-            }
-        });
-        card.addView(scanBig, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
-        space(card, 12);
-        TextView orDivider = tv("— 或手动填写 —", 11, C_DIM);
-        orDivider.setGravity(Gravity.CENTER);
-        card.addView(orDivider);
-
-        space(card, 12);
-        connectButton = tvMedium("连接", 16, C_BG);
+        GradientDrawable buttonBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF6FE0F2, 0xFF2FC3E2, 0xFF0E9FC4});
+        buttonBg.setCornerRadius(dp(16));
+        connectButton = tvMedium("连接电脑", 16, 0xFFFFFFFF);
         connectButton.setGravity(Gravity.CENTER);
-        connectButton.setBackground(ripple(0x553CC8E6, bg(C_ACCENT, 14)));
+        connectButton.setBackground(ripple(0x44FFFFFF, buttonBg));
+        connectButton.setElevation(dp(6));
         connectButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 doConnect();
             }
         });
-        card.addView(connectButton, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)));
+        card.addView(connectButton, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
         space(card, 10);
         LinearLayout secondary = new LinearLayout(this);
         secondary.setOrientation(LinearLayout.HORIZONTAL);
 
-        TextView scan = tv("自动发现", 13, C_TEXT);
-        scan.setGravity(Gravity.CENTER);
-        scan.setBackground(ripple(0x11000000, bg(0x00000000, 13, C_BORDER)));
-        scan.setOnClickListener(new View.OnClickListener() {
+        TextView discover = tv("发现电脑", 13, L_TEXT);
+        discover.setGravity(Gravity.CENTER);
+        discover.setBackground(ripple(0x22FFFFFF, bg(0x55FFFFFF, 13, L_BORDER)));
+        discover.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 discover();
             }
         });
-        secondary.addView(scan, lp(0, dp(44), 1f));
+        secondary.addView(discover, lp(0, dp(44), 1f));
 
         View secGap = new View(this);
         secondary.addView(secGap, lp(dp(10), dp(1)));
 
-        TextView paste = tv("粘贴地址", 13, C_TEXT);
+        TextView paste = tv("粘贴地址", 13, L_TEXT);
         paste.setGravity(Gravity.CENTER);
-        paste.setBackground(ripple(0x11000000, bg(0x00000000, 13, C_BORDER)));
+        paste.setBackground(ripple(0x22FFFFFF, bg(0x55FFFFFF, 13, L_BORDER)));
         paste.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -607,36 +669,63 @@ public class MainActivity extends Activity {
         secondary.addView(paste, lp(0, dp(44), 1f));
         card.addView(secondary);
 
-        setupStatus = tv("", 11, C_MUTED);
+        setupStatus = tv("", 10, L_MUTED);
         setupStatus.setGravity(Gravity.CENTER);
-        setupStatus.setPadding(0, dp(12), 0, 0);
-        card.addView(setupStatus);
+        setupStatus.setPadding(dp(10), dp(8), dp(10), dp(8));
+        setupStatus.setBackground(bg(0xFFF2F7FB, 12, L_BORDER));
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusLp.topMargin = dp(12);
+        card.addView(setupStatus, statusLp);
 
         LinearLayout.LayoutParams cardLp = land
-                ? lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f)
+                ? lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.08f)
                 : lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (!land) cardLp.topMargin = dp(24);
+        if (!land) cardLp.topMargin = dp(26);
         content.addView(card, cardLp);
+
+        TextView footer = tv("DSH 3.1 · 本地直连，不经过云端", 10, L_DIM);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, dp(18), 0, 0);
+        if (land) {
+            LinearLayout.LayoutParams footerLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            footerLp.topMargin = dp(14);
+            brand.addView(footer, footerLp);
+        } else {
+            content.addView(footer, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
 
         scroll.addView(content, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setup = scroll;
         root.addView(setup, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         if (root.getRootWindowInsets() != null) applyInsets(root.getRootWindowInsets());
 
         refreshSetupStatus(stripQuery(normalize(keepAddress)));
     }
 
+    private Drawable inputBg() {
+        StateListDrawable states = new StateListDrawable();
+        GradientDrawable focused = bg(L_INPUT, 14, L_ACCENT);
+        focused.setStroke(dp(2), L_ACCENT);
+        states.addState(new int[]{android.R.attr.state_focused}, focused);
+        states.addState(new int[0], bg(L_INPUT, 14, L_BORDER));
+        return states;
+    }
+
     private TextView tag(String text) {
-        TextView t = tv(text, 11, C_ACCENT);
+        TextView t = tv(text, 11, L_ACCENT);
         t.setPadding(dp(10), dp(5), dp(10), dp(5));
-        t.setBackground(bg(C_ACCENT_SOFT, 8));
+        t.setBackground(bg(L_ACCENT_SOFT, 8));
         return t;
     }
 
     private TextView fieldLabel(String text) {
-        TextView v = tv(text, 11, C_MUTED);
+        TextView v = tv(text, 11, L_MUTED);
         v.setLetterSpacing(0.08f);
         v.setPadding(dp(2), 0, 0, dp(7));
         return v;
@@ -935,10 +1024,13 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF0B0E13);
+        WebView.setWebContentsDebuggingEnabled(true);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
+        // 宽度滑块靠 meta viewport 的 width：useWideViewPort=false 时 Android 会把布局宽度
+        // 永远钉死在控件宽，注入的 width=360..1600 全部被忽略。3.1.0 的黑屏真根因是 lite 缺模块，已由默认 full 修掉。
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
@@ -954,6 +1046,9 @@ public class MainActivity extends Activity {
         // 让桥接知道手机想要的页面宽度；auto = 竖屏自适应 / 横屏 1024。
         CookieManager.getInstance().setCookie(originOf(homeUrl),
                 "dshw=" + prefs().getString(KEY_WIDTH, "auto"));
+        // 手机主题独立：默认浅色，不写电脑的 ui-theme 偏好。
+        CookieManager.getInstance().setCookie(originOf(homeUrl),
+                "dshtheme=" + prefs().getString(KEY_THEME, "light") + "; Max-Age=31536000; Path=/");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -987,6 +1082,13 @@ public class MainActivity extends Activity {
                         hideSplash();
                     }
                 }, 420);
+                // 加载完成不等于渲染出来：1.6 秒后自检 DOM，空的话直接摊开原因。
+                ui.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        probePage();
+                    }
+                }, 1600);
             }
 
             @Override
@@ -1008,6 +1110,14 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage msg) {
+                if (msg != null && msg.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                    rememberConsole(msg.message() + " @" + msg.lineNumber());
+                }
+                return false;
+            }
+
             @Override
             public void onProgressChanged(WebView view, int progress) {
                 bar.setVisibility(progress >= 100 ? View.GONE : View.VISIBLE);
@@ -1099,7 +1209,8 @@ public class MainActivity extends Activity {
     /** 首屏 viewport 由桥接 HTML 重写层注入；这个方法只处理用户在面板里改宽度。 */
     private void applyViewportValue(String v) {
         if (web == null) return;
-        CookieManager.getInstance().setCookie(originOf(homeUrl), "dshw=" + v);
+        CookieManager.getInstance().setCookie(originOf(homeUrl), "dshw=" + v + "; Path=/");
+        CookieManager.getInstance().flush();
         String meta = "auto".equals(v)
                 ? "width=device-width, initial-scale=1"
                 : "width=" + v + ", user-scalable=no";
@@ -1111,6 +1222,32 @@ public class MainActivity extends Activity {
                 + "else if(!window.__dshPhoneSetWidth){m.setAttribute('content','" + meta + "');}"
                 + "}catch(e){}})();";
         web.evaluateJavascript(js, null);
+        // 快路径先改 meta；WebView 若没重算视口，再按 cookie 重载一次。
+        final String want = "auto".equals(v) ? "" : v;
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) return;
+                if (want.isEmpty()) {
+                    web.reload();
+                    return;
+                }
+                web.evaluateJavascript("String(window.innerWidth)", new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        int got = -1;
+                        try {
+                            got = Integer.parseInt(String.valueOf(value).replace("\"", "").trim());
+                        } catch (Exception ignored) {
+                        }
+                        if (got < 0 || Math.abs(got - Integer.parseInt(want)) > 8) {
+                            if (web != null) web.reload();
+                        }
+                    }
+                });
+            }
+        }, 500);
+
     }
 
     private String originOf(String url) {
@@ -1120,6 +1257,14 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return url;
         }
+    }
+
+    /** 手机主题独立：写 cookie 后即时切换，不改电脑的深色设置。 */
+    private void applyThemeValue(String v) {
+        if (web == null) return;
+        CookieManager.getInstance().setCookie(originOf(homeUrl), "dshtheme=" + v + "; Max-Age=31536000; Path=/");
+        CookieManager.getInstance().flush();
+        web.evaluateJavascript("(function(){try{if(window.__dshPhoneSetTheme)window.__dshPhoneSetTheme('" + v + "');}catch(e){}})();", null);
     }
 
     /** blob:/data: 下载：DownloadListener 看不到这两种协议，只能在 DOM 里抓。 */
@@ -1228,10 +1373,7 @@ public class MainActivity extends Activity {
     private void showSplash() {
         hideSplashNow();
         FrameLayout layer = new FrameLayout(this);
-        GradientDrawable splashBg = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFFF8FBFD, 0xFFE6F2F7});
-        layer.setBackground(splashBg);
+        layer.setBackground(lightPageBg());
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1241,10 +1383,15 @@ public class MainActivity extends Activity {
         icon.setImageResource(R.mipmap.ic_launcher);
         box.addView(icon, new LinearLayout.LayoutParams(dp(92), dp(92)));
 
-        TextView name = tvMedium("DSH", 22, C_TEXT);
+        TextView name = tvMedium("DSH", 22, L_TEXT);
         name.setPadding(0, dp(16), 0, dp(4));
         name.setGravity(Gravity.CENTER);
         box.addView(name);
+
+        splashStatus = tv("正在进入 DSH…", 12, L_MUTED);
+        splashStatus.setGravity(Gravity.CENTER);
+        splashStatus.setPadding(0, dp(10), 0, 0);
+        box.addView(splashStatus);
 
         ProgressBar spin = new ProgressBar(this);
         spin.setIndeterminate(true);
@@ -1267,7 +1414,7 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 if (splash != null && splashStatus != null) {
-                    splashStatus.setText("网络有点慢…确认电脑端桥接和 Tailscale 都在线");
+                    splashStatus.setText("连接有点慢…请检查桥接和 Tailscale");
                 }
             }
         }, 18000);
@@ -1294,6 +1441,132 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String webVersionText() {
+        try {
+            return WebSettings.getDefaultUserAgent(this);
+        } catch (Exception e) {
+            return "未知";
+        }
+    }
+
+    private void rememberConsole(String line) {
+        if (line == null) return;
+        lastConsole.add(line.length() > 200 ? line.substring(0, 200) : line);
+        if (lastConsole.size() > 10) lastConsole.remove(0);
+    }
+
+    /** 加载完成自检：DOM 元素太少 = 前端没跑起来，把真实原因摊开，不再留黑屏。 */
+    private void probePage() {
+        if (web == null || !pageReady) return;
+        String js = "(function(){try{"
+                + "var b=document.body;"
+                + "var total=b?b.querySelectorAll('*').length:0;"
+                + "var txt=b&&b.innerText?b.innerText.trim().length:0;"
+                + "return JSON.stringify({total:total,txt:txt,ua:navigator.userAgent||'',title:document.title||''});"
+                + "}catch(e){return '{\"total\":0}';}})();";
+        web.evaluateJavascript(js, new ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String value) {
+                String raw = value == null ? "" : value.trim();
+                if (raw.startsWith("\"") && raw.endsWith("\"") && raw.length() > 2) {
+                    raw = raw.substring(1, raw.length() - 1).replace("\\\"", "\"");
+                }
+                int total = 0;
+                try {
+                    total = new JSONObject(raw).optInt("total", 0);
+                } catch (Exception ignored) {
+                }
+                if (total < 5) {
+                    showDiag("页面加载完成，但 DOM 是空的 —— 前端脚本没跑起来");
+                }
+            }
+        });
+    }
+
+    private void showDiag(String reason) {
+        hideSplashNow();
+        if (web != null) web.setVisibility(View.INVISIBLE);
+
+        final FrameLayout layer = new FrameLayout(this);
+        layer.setBackgroundColor(C_BG);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(28), dp(20), dp(20));
+
+        box.addView(tvMedium("页面没渲染出来", 20, C_TEXT));
+        TextView sub = tv(reason, 12, C_RED);
+        sub.setPadding(0, dp(8), 0, dp(12));
+        box.addView(sub);
+
+        String ua = "";
+        try { ua = WebSettings.getDefaultUserAgent(this); } catch (Exception ignored) { }
+        StringBuilder sb = new StringBuilder();
+        sb.append("地址：").append(homeUrl).append("\n");
+        sb.append("WebView：").append(ua).append("\n");
+        if (!lastConsole.isEmpty()) {
+            sb.append("\n控制台错误：\n");
+            for (int i = 0; i < lastConsole.size(); i++) {
+                sb.append("· ").append(lastConsole.get(i)).append("\n");
+            }
+        } else {
+            sb.append("\n控制台没有错误输出。\n");
+        }
+        final String bodyText = sb.toString();
+        TextView body = tv(bodyText, 11, C_MUTED);
+        body.setTextIsSelectable(true);
+        body.setLineSpacing(dp(3), 1f);
+
+        ScrollView sc = new ScrollView(this);
+        sc.addView(body);
+        box.addView(sc, lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(14), 0, 0);
+
+        TextView retry = tvMedium("清缓存重试", 13, C_BG);
+        retry.setGravity(Gravity.CENTER);
+        retry.setBackground(ripple(0x553CC8E6, bg(C_ACCENT, 12)));
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                root.removeView(layer);
+                if (web != null) {
+                    web.setVisibility(View.VISIBLE);
+                    web.clearCache(true);
+                    showSplash();
+                    web.reload();
+                }
+            }
+        });
+        row.addView(retry, lp(0, dp(46), 1f));
+
+        View gap = new View(this);
+        row.addView(gap, lp(dp(10), dp(1)));
+
+        TextView copy = tv("复制诊断", 13, C_TEXT);
+        copy.setGravity(Gravity.CENTER);
+        copy.setBackground(ripple(0x11000000, bg(0x00000000, 12, C_BORDER)));
+        copy.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("dsh-diag", bodyText));
+                    toast("诊断信息已复制");
+                }
+            }
+        });
+        row.addView(copy, lp(0, dp(46), 1f));
+        box.addView(row);
+
+        layer.addView(box, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(layer, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
     private void showError(String detail) {
         hideSplashNow();
         if (web != null) web.setVisibility(View.INVISIBLE);
@@ -1310,9 +1583,11 @@ public class MainActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         box.addView(title);
 
-        TextView d = tv(detail == null ? "" : detail, 12, C_MUTED);
+        String detailText = (detail == null ? "" : detail) + "\nWebView：" + webVersionText();
+        TextView d = tv(detailText, 12, C_MUTED);
         d.setGravity(Gravity.CENTER);
         d.setPadding(0, dp(10), 0, dp(18));
+        d.setTextIsSelectable(true);
         box.addView(d);
 
         TextView tips = tv("检查三件事：\n1. 电脑上的 DSH 桌面版开着\n2. 桥接窗口（start-bridge）开着\n3. 手机 Tailscale 已打开，电脑在线", 12, C_MUTED);
@@ -1553,6 +1828,23 @@ public class MainActivity extends Activity {
         }));
 
         space(c, 18);
+        c.addView(sectionLabel("外观"));
+        final String savedTheme = prefs().getString(KEY_THEME, "light");
+        int themeIndex = "light".equals(savedTheme) ? 0 : ("dark".equals(savedTheme) ? 1 : 2);
+        c.addView(segmented(new String[]{"浅色", "深色", "跟随系统"}, themeIndex, new SegmentListener() {
+            @Override
+            public void onPick(int index) {
+                String v = index == 0 ? "light" : (index == 1 ? "dark" : "system");
+                prefs().edit().putString(KEY_THEME, v).apply();
+                applyThemeValue(v);
+                toast(index == 0 ? "手机已切换浅色" : (index == 1 ? "手机已切换深色" : "手机跟随系统"));
+            }
+        }));
+        TextView themeHint = tv("只影响手机端，电脑端主题保持不变。", 11, C_DIM);
+        themeHint.setPadding(dp(2), dp(8), 0, 0);
+        c.addView(themeHint);
+
+        space(c, 18);
         c.addView(sectionLabel("操作"));
 
         c.addView(actionRow("刷新页面", "重新加载当前页面", new View.OnClickListener() {
@@ -1580,22 +1872,9 @@ public class MainActivity extends Activity {
                 showSetup(homeUrl, "");
             }
         }));
-        space(c, 8);
-        c.addView(actionRow("完整插件模式（?full=1）", "白名单外的插件也加载；DSH 升级后先用它逃生", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closePanel();
-                if (web != null && !homeUrl.isEmpty()) web.loadUrl(homeUrl + "?full=1");
-            }
-        }));
-        space(c, 8);
-        c.addView(actionRow("精简插件模式（?full=0）", "只加载聊天所需插件，省内存", new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                closePanel();
-                if (web != null && !homeUrl.isEmpty()) web.loadUrl(homeUrl + "?full=0");
-            }
-        }));
+        TextView modeNote = tv("手机端固定精简模式：不加载额外插件", 11, C_DIM);
+        modeNote.setPadding(0, dp(4), 0, 0);
+        c.addView(modeNote);
 
         space(c, 18);
         TextView tip = tv("连接走 Tailscale 或局域网，端口 " + DEFAULT_PORT, 11, C_DIM);
@@ -1603,7 +1882,7 @@ public class MainActivity extends Activity {
         c.addView(tip);
 
         space(c, 16);
-        TextView quit = tv("退出 DSH Phone", 13, C_RED);
+        TextView quit = tv("退出 DSH", 13, C_RED);
         quit.setGravity(Gravity.CENTER);
         quit.setPadding(0, dp(10), 0, dp(10));
         quit.setOnClickListener(new View.OnClickListener() {
@@ -1614,7 +1893,7 @@ public class MainActivity extends Activity {
         });
         c.addView(quit);
 
-        TextView ver = tv("DSH Phone " + VERSION + " · 页面与电脑同构", 10, C_DIM);
+        TextView ver = tv("DSH " + VERSION + " · 页面与电脑同构", 10, C_DIM);
         ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, dp(6), 0, 0);
         c.addView(ver);
@@ -1769,7 +2048,28 @@ public class MainActivity extends Activity {
     }
 
     private String chooseReachable(String base, String typed) {
+        if (base == null || base.isEmpty()) return base;
+        // 同 Wi-Fi 时优先走局域网：Tailscale 一旦掉到 DERP 中继，RTT 会高到 200–600ms。
+        boolean homeAddress = typed == null || typed.isEmpty()
+                || typed.contains(DEFAULT_HOST) || typed.contains(DEFAULT_IP);
+        if (!homeAddress || !isWifiConnected()) return base;
+        String lan = "http://" + DEFAULT_LAN + ":" + DEFAULT_PORT + "/";
+        if (lan.equals(base)) return base;
+        if (probeCode(lan) > 0) return lan;
         return base;
+    }
+
+    private boolean isWifiConnected() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network n = cm.getActiveNetwork();
+            if (n == null) return false;
+            NetworkCapabilities cap = cm.getNetworkCapabilities(n);
+            return cap != null && cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     /* ------------------------------- URL 工具 ------------------------------- */
